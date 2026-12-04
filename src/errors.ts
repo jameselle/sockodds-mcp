@@ -70,11 +70,15 @@ function seconds(header: string | null): number | undefined {
  */
 export function errorFromResponse(status: number, body: unknown, retryAfter: string | null): SockOddsError {
   const problem = asProblem(body);
-  const title = problem?.title;
-  const said = problem?.detail ? ` SockOdds said: "${problem.detail}".` : "";
+  // Only repeat known diagnostic strings. Provider-controlled prose is not a tool instruction.
+  const title = ["Access changed", "Rate limit reached", "Monthly allowance reached", "Not found",
+    "Invalid request", "Plan restriction", "Unauthorised", "Gone", "Server error"].find(value => value === problem?.title);
+  const detail = ["Invalid starts_after", "Event not found.", "Race not found.", "This league is not in your plan.", "This endpoint requires Pro access.",
+    "Monthly allowance reached.", "Access changed.", "Provide a valid bearer key."].find(value => value === problem?.detail);
+  const said = detail ? ` SockOdds said: "${detail}".` : "";
   switch (status) {
     case 400:
-      return new SockOddsError(`SockOdds did not accept the request (HTTP 400, Invalid request).${said} Retrying it unchanged gets the same answer.`, status, undefined, title, problem?.detail);
+      return new SockOddsError(`SockOdds did not accept the request (HTTP 400, Invalid request).${said} Retrying it unchanged gets the same answer.`, status, undefined, title, detail);
     case 401:
       if (title === "Access changed") {
         return new SockOddsError(
@@ -82,7 +86,7 @@ export function errorFromResponse(status: number, body: unknown, retryAfter: str
           status,
           undefined,
           title,
-          problem?.detail,
+          detail,
         );
       }
       return new SockOddsError(
@@ -90,7 +94,7 @@ export function errorFromResponse(status: number, body: unknown, retryAfter: str
         status,
         undefined,
         title,
-        problem?.detail,
+        detail,
       );
     case 403:
       return new SockOddsError(
@@ -98,7 +102,7 @@ export function errorFromResponse(status: number, body: unknown, retryAfter: str
         status,
         undefined,
         title,
-        problem?.detail,
+        detail,
       );
     case 404:
       if (!problem) {
@@ -112,7 +116,7 @@ export function errorFromResponse(status: number, body: unknown, retryAfter: str
         status,
         undefined,
         title,
-        problem?.detail,
+        detail,
       );
     case 410:
       return new SockOddsError(
@@ -120,15 +124,15 @@ export function errorFromResponse(status: number, body: unknown, retryAfter: str
         status,
         undefined,
         title,
-        problem?.detail,
+        detail,
       );
     case 429: {
       const secs = seconds(retryAfter);
       // Per the docs, a 429 without Retry-After is the monthly allowance (or the stream limit); retrying will not help.
       if (title === "Monthly allowance reached" || (secs === undefined && title !== "Rate limit reached")) {
-        return new SockOddsError(monthlyAllowanceMessage(said), status, undefined, title, problem?.detail);
+        return new SockOddsError(monthlyAllowanceMessage(said), status, undefined, title, detail);
       }
-      return new SockOddsError(rateLimitMessage(secs), status, secs, title, problem?.detail);
+      return new SockOddsError(rateLimitMessage(secs), status, secs, title, detail);
     }
     case 503: {
       const secs = seconds(retryAfter);
@@ -137,7 +141,7 @@ export function errorFromResponse(status: number, body: unknown, retryAfter: str
         status,
         secs,
         title,
-        problem?.detail,
+        detail,
       );
     }
     default:
@@ -146,7 +150,7 @@ export function errorFromResponse(status: number, body: unknown, retryAfter: str
         status,
         undefined,
         title,
-        problem?.detail,
+        detail,
       );
   }
 }

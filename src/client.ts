@@ -81,6 +81,11 @@ export type FullSource = OddsSource & MoreSource;
 
 type FetchFn = typeof fetch;
 
+function resourceId(id: string): string {
+  if (!id || id === "." || id === "..") throw new SockOddsError("A valid event or race ID is required.");
+  return encodeURIComponent(id);
+}
+
 function queryString(params: Params): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params).sort(([a], [b]) => a.localeCompare(b))) {
@@ -121,7 +126,7 @@ export class SockOddsClient implements FullSource {
    * only when a market-grouped response arrives.
    */
   async eventOdds(eventId: string, params: Params = {}): Promise<Fetched<OddsEvent>> {
-    const fetched = await this.get<OddsEvent>(`/events/${encodeURIComponent(eventId)}/odds`, params);
+    const fetched = await this.get<OddsEvent>(`/events/${resourceId(eventId)}/odds`, params);
     if (!Array.isArray(fetched.data?.markets)) return fetched;
     const fresh = this.names === undefined;
     const names = await this.bookmakerNames();
@@ -138,7 +143,7 @@ export class SockOddsClient implements FullSource {
   }
 
   event(eventId: string): Promise<Fetched<SockEvent>> {
-    return this.get<SockEvent>(`/events/${encodeURIComponent(eventId)}`, {});
+    return this.get<SockEvent>(`/events/${resourceId(eventId)}`, {});
   }
 
   ev(params: Params = {}): Promise<Fetched<EvOpportunity[]>> {
@@ -158,7 +163,7 @@ export class SockOddsClient implements FullSource {
   }
 
   closing(eventId: string, params: Params = {}): Promise<Fetched<ClosingEvent>> {
-    return this.get<ClosingEvent>(`/events/${encodeURIComponent(eventId)}/closing`, params);
+    return this.get<ClosingEvent>(`/events/${resourceId(eventId)}/closing`, params);
   }
 
   oddsHistory(params: Params): Promise<Fetched<HistoryChange[]>> {
@@ -174,7 +179,7 @@ export class SockOddsClient implements FullSource {
   }
 
   raceOdds(raceId: string, params: Params = {}): Promise<Fetched<RaceOdds>> {
-    return this.get<RaceOdds>(`/racing/races/${encodeURIComponent(raceId)}/odds`, params);
+    return this.get<RaceOdds>(`/racing/races/${resourceId(raceId)}/odds`, params);
   }
 
   racingArbs(params: Params = {}): Promise<Fetched<RacingArb[]>> {
@@ -186,11 +191,11 @@ export class SockOddsClient implements FullSource {
   }
 
   raceResult(raceId: string): Promise<Fetched<RaceResultData>> {
-    return this.get<RaceResultData>(`/racing/races/${encodeURIComponent(raceId)}/result`, {});
+    return this.get<RaceResultData>(`/racing/races/${resourceId(raceId)}/result`, {});
   }
 
   raceForm(raceId: string, params: Params = {}): Promise<Fetched<RunnerForm[] | { runners?: RunnerForm[] }>> {
-    return this.get<RunnerForm[] | { runners?: RunnerForm[] }>(`/racing/races/${encodeURIComponent(raceId)}/form`, params);
+    return this.get<RunnerForm[] | { runners?: RunnerForm[] }>(`/racing/races/${resourceId(raceId)}/form`, params);
   }
 
   private names?: Promise<Map<string, string>>;
@@ -214,11 +219,12 @@ export class SockOddsClient implements FullSource {
       let res: Response;
       try {
         res = await this.fetchFn(url, {
+          redirect: "error",
           headers: { authorization: `Bearer ${key}`, accept: "application/json", "user-agent": "sockodds-mcp" },
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
-      } catch (err) {
-        throw new SockOddsError(`Could not reach SockOdds: ${(err as Error).message}. Not retrying automatically.`);
+      } catch {
+        throw new SockOddsError("Could not reach SockOdds. Not retrying automatically.");
       }
       let body: unknown;
       try {
