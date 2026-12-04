@@ -7,7 +7,7 @@ import { ARB_REGIONS, bestPrice, fairOdds, findArbs, findEvent, getOdds, listLea
 import { closingLine, findEv, findLowHolds, findMiddles, getResults, lineMoves, oddsHistory, type MoreDeps } from "./tools-analysis.js";
 import { RACING_CODES, RACING_COUNTRIES, listRaces, raceForm, raceOdds, raceResult, racingArbs, racingMovers } from "./tools-racing.js";
 
-export const VERSION = "1.3.0";
+export const VERSION = "1.3.1";
 
 const MARKET_ENUM = ["h2h", "h2h_3way", "line", "total"] as const;
 
