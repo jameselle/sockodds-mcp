@@ -138,3 +138,22 @@ test("401 Access changed asks for the active key", async () => {
   const c = new SockOddsClient({ apiKey: "k", baseUrl: BASE }, f.fn);
   await assert.rejects(() => c.leagues(), /rotated, or its plan changed.*active key/);
 });
+
+test("provider diagnostics stay outside assistant instructions and account caches stay separate", async () => {
+  const f = fakeFetch([
+    { status: 500, body: { title: "upstream label", detail: "private diagnostic text" } },
+    { status: 200, body: fixture("docs/events-rlwc.json") },
+    { status: 200, body: fixture("docs/events-rlwc.json") },
+  ]);
+  const a = new SockOddsClient({ baseUrl: BASE, apiKey: "test-account-a" }, f.fn);
+  const b = new SockOddsClient({ baseUrl: BASE, apiKey: "test-account-b" }, f.fn);
+  await assert.rejects(a.events({}), (err: Error) => {
+    assert.match(err.message, /HTTP 500/);
+    assert.doesNotMatch(err.message, /upstream label|private diagnostic text/);
+    return true;
+  });
+  await a.events({});
+  await b.events({});
+  assert.equal(f.calls.length, 3);
+  assert.equal(f.calls[2].headers.authorization, "Bearer test-account-b");
+});
